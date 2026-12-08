@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agón Helénico • Ajedrez de la Antigua Grecia</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js para efectos de sonido acústicos sintetizados -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- PeerJS para conexión directa WebRTC P2P -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Tipografía Clásica Monumental -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Lora:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --gold-imperial: #D4AF37;
+            --gold-bright: #F3D06B;
+            --gold-dark: #8A6D1B;
+            --marble-light: #F2EAD8;
+            --marble-vein: #DFD3BC;
+            --aegean-dark: #25303B;
+            --aegean-deep: #182028;
+            --obsidian: #0B0D12;
+            --sparta-crimson: #9E1B1B;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--obsidian);
+            background-image:
+                radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14) 0%, transparent 55%),
+                radial-gradient(circle at 15% 85%, rgba(158, 27, 27, 0.12) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(37, 48, 59, 0.25) 0%, transparent 50%),
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 2px, transparent 2px, transparent 8px);
+            color: #F4EFE6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .font-cinzel {
+            font-family: 'Cinzel', serif;
+        }
+
+        .font-lora {
+            font-family: 'Lora', serif;
+        }
+
+        /* Patrón de Meandro Griego (Greca clásica) en SVG inline */
+        .greek-meander-bar {
+            height: 14px;
+            width: 100%;
+            background-color: #151821;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0 13h28M0 1h28M2 13V4h10v6H6V7h3M16 1v9h10V4h-6v3h3' fill='none' stroke='%23D4AF37' stroke-width='1.4' stroke-opacity='0.65'/%3E%3C/svg%3E");
+            background-repeat: repeat-x;
+        }
+
+        /* Marco monumental del tablero */
+        .board-temple-frame {
+            background: linear-gradient(145deg, #231D16 0%, #12100E 50%, #1F1912 100%);
+            border: 2px solid #9A7B2C;
+            box-shadow:
+                0 25px 60px -12px rgba(0, 0, 0, 0.85),
+                0 0 0 1px rgba(243, 208, 107, 0.2),
+                inset 0 0 24px rgba(0, 0, 0, 0.85);
+            position: relative;
+        }
+
+        .board-inner-gold-rim {
+            border: 3px solid #C59B27;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+        }
+
+        /* Casillas de Mármol Pario y Bronce/Pizarra Egea con alto contraste */
+        .sq-light {
+            background: linear-gradient(135deg, #F6EFE0 0%, #E7DCC6 100%);
+            box-shadow: inset 0 0 6px rgba(138, 109, 27, 0.14);
+        }
+
+        .sq-dark {
+            background: linear-gradient(135deg, #2E3B47 0%, #1D262F 100%);
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.45);
+        }
+
+        .sq-selected {
+            background: radial-gradient(circle, rgba(243, 208, 107, 0.72) 0%, rgba(212, 175, 55, 0.45) 100%) !important;
+            box-shadow: inset 0 0 0 3px #F3D06B !important;
+        }
+
+        .sq-last-move::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(212, 175, 55, 0.26);
+            pointer-events: none;
+        }
+
+        .sq-check {
+            background: radial-gradient(circle, rgba(220, 38, 38, 0.82) 0%, rgba(127, 29, 29, 0.65) 100%) !important;
+            animation: pulseCheck 1.4s infinite alternate;
+        }
+
+        @keyframes pulseCheck {
+            from { box-shadow: inset 0 0 8px #EF4444; }
+            to { box-shadow: inset 0 0 22px #FCA5A5; }
+        }
+
+        /* Indicadores de movimiento legal */
+        .move-dot {
+            width: 28%;
+            height: 28%;
+            border-radius: 9999px;
+            background: radial-gradient(circle, #F3D06B 0%, #B8860B 100%);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.35);
+            pointer-events: none;
+            transition: transform 0.15s ease;
+        }
+
+        .square:hover .move-dot {
+            transform: scale(1.22);
+        }
+
+        .capture-ring {
+            position: absolute;
+            inset: 7%;
+            border-radius: 9999px;
+            border: 3.5px solid #EF4444;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), inset 0 0 6px rgba(239, 68, 68, 0.45);
+            pointer-events: none;
+        }
+
+        /* Piezas SVG con relieve y nitidez */
+        .piece-svg {
+            width: 84%;
+            height: 84%;
+            filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+
+        .square:hover .piece-svg {
+            transform: translateY(-2px) scale(1.05);
+        }
+
+        /* Botones estilo bronce y oro */
+        .btn-classic {
+            background: linear-gradient(180deg, #242934 0%, #161920 100%);
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            color: #F4EFE6;
+            transition: all 0.2s ease;
+        }
+
+        .btn-classic:hover:not(:disabled) {
+            border-color: #F3D06B;
+            background: linear-gradient(180deg, #2F3644 0%, #1C2029 100%);
+            box-shadow: 0 0 14px rgba(212, 175, 55, 0.25);
+        }
+
+        .btn-gold {
+            background: linear-gradient(180deg, #E5C158 0%, #B88B22 100%);
+            border: 1px solid #F7E08B;
+            color: #120F0A;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(212, 175, 55, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .btn-gold:hover:not(:disabled) {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .btn-sparta {
+            background: linear-gradient(180deg, #B91C1C 0%, #7F1D1D 100%);
+            border: 1px solid #F87171;
+            color: #FEF2F2;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(185, 28, 28, 0.35);
+            transition: all 0.2s ease;
+        }
+
+        .btn-sparta:hover:not(:disabled) {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+
+        /* Tarjetas laterales estilo mármol oscuro / pergamino */
+        .temple-panel {
+            background: linear-gradient(180deg, rgba(22, 26, 35, 0.96) 0%, rgba(14, 17, 23, 0.98) 100%);
+            border: 1px solid rgba(212, 175, 55, 0.32);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+        }
+
+        /* Scrollbar elegante */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #12151C;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #6B561E;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #D4AF37;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Friso Superior con Greca Griega -->
+    <div>
+        <div class="greek-meander-bar"></div>
+        <header class="bg-[#11141C]/95 border-b border-amber-500/30 backdrop-blur-md sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row items-center justify-between gap-3">
+                <!-- Emblema y Título -->
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 via-amber-600 to-amber-900 p-0.5 shadow-lg">
+                        <div class="w-full h-full bg-[#12151E] rounded-[10px] flex items-center justify-center">
+                            <!-- Icono Templo Dórico SVG -->
+                            <svg class="w-7 h-7 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-3v-7h-4v7H7v-7H5z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-cinzel text-xl sm:text-2xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200">
+                                AGÓN HELÉNICO
+                            </h1>
+                            <span class="hidden sm:inline-block text-[10px] font-cinzel uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                                431 a.C.
+                            </span>
+                        </div>
+                        <p class="font-lora italic text-xs sm:text-sm text-stone-300">
+                            Sabiduría de Atenas vs. Falange de Esparta
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Barra de Herramientas del Templo -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <select id="gameMode" aria-label="Modo de juego" class="btn-classic px-3 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer focus:outline-none">
+                        <option value="ai">🏛️ Contra el Oráculo (IA)</option>
+                        <option value="pvp">⚔️ Duelo Local (2 Jugadores)</option>
+                        <option value="online">🌐 Ágora Online (Con Amigo P2P)</option>
+                    </select>
+
+                    <select id="aiDifficulty" aria-label="Dificultad de la IA" class="btn-classic px-3 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer focus:outline-none">
+                        <option value="1">Nivel: Hoplita</option>
+                        <option value="2" selected>Nivel: Estratega</option>
+                        <option value="3">Nivel: Leónidas</option>
+                    </select>
+
+                    <button id="btnFlip" class="btn-classic px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5" title="Girar orientación del tablero">
+                        <span>⇅</span> <span class="hidden sm:inline">Girar</span>
+                    </button>
+
+                    <button id="btnUndo" class="btn-classic px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5" title="Deshacer última jugada">
+                        <span>↺</span> <span class="hidden sm:inline">Deshacer</span>
+                    </button>
+
+                    <button id="btnSound" class="btn-classic px-3 py-2 rounded-lg text-xs sm:text-sm font-medium" title="Activar o silenciar sonido">
+                        🔊
+                    </button>
+
+                    <button id="btnReset" class="btn-gold px-4 py-2 rounded-lg text-xs sm:text-sm tracking-wide">
+                        Nueva Batalla
+                    </button>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    <!-- Contenedor Principal -->
+    <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- COLUMNA IZQUIERDA (7 cols): Tablero Monumental -->
+            <div class="lg:col-span-7 flex flex-col items-center">
+                <!-- Barra Superior de Jugador Opuesto (Dinámica según rotación) -->
+                <div id="top-player-bar" class="w-full max-w-[600px] mb-2.5 px-3.5 py-2 rounded-xl temple-panel flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div id="top-avatar" class="w-8 h-8 rounded-lg bg-red-950 border border-red-500/60 flex items-center justify-center text-base">🛡️</div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="top-name" class="font-cinzel font-bold text-sm text-red-300">ESPARTA • LEÓNIDAS</span>
+                                <span id="top-turn-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-stone-800 text-stone-400">En espera</span>
+                            </div>
+                            <div id="top-captured" class="flex flex-wrap items-center gap-0.5 min-h-[20px] mt-0.5"></div>
+                        </div>
+                    </div>
+                    <div id="top-score-adv" class="font-cinzel text-xs font-bold text-amber-400"></div>
+                </div>
+
+                <!-- Marco de Templo con Columnas Laterales Decorativas -->
+                <div class="w-full max-w-[600px] board-temple-frame rounded-2xl p-2.5 sm:p-4">
+                    <!-- Esquineros ornamentales dorados -->
+                    <div class="board-inner-gold-rim rounded-lg overflow-hidden">
+                        <div id="chessboard" class="grid grid-cols-8 aspect-square w-full"></div>
+                    </div>
+                </div>
+
+                <!-- Barra Inferior de Jugador Principal -->
+                <div id="bottom-player-bar" class="w-full max-w-[600px] mt-2.5 px-3.5 py-2 rounded-xl temple-panel flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div id="bottom-avatar" class="w-8 h-8 rounded-lg bg-amber-950 border border-amber-400/60 flex items-center justify-center text-base">🦉</div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="bottom-name" class="font-cinzel font-bold text-sm text-amber-200">ATENAS • SÓCRATES</span>
+                                <span id="bottom-turn-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">En turno</span>
+                            </div>
+                            <div id="bottom-captured" class="flex flex-wrap items-center gap-0.5 min-h-[20px] mt-0.5"></div>
+                        </div>
+                    </div>
+                    <div id="bottom-score-adv" class="font-cinzel text-xs font-bold text-amber-400"></div>
+                </div>
+
+                <!-- Banner de Estado de Partida -->
+                <div id="status-banner" class="w-full max-w-[600px] mt-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#1A1F2B] via-[#232938] to-[#1A1F2B] border border-amber-500/40 text-center shadow-lg">
+                    <p id="status-text" class="font-cinzel text-xs sm:text-sm font-bold tracking-wide text-amber-200">
+                        Turno de Atenas • Mueve tus eruditos hacia la victoria
+                    </p>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA (5 cols): Ágora Online P2P, Crónica y Registro -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+
+                <!-- PANEL ÁGORA ONLINE (P2P + RESPALDO MANUAL) -->
+                <section id="online-panel" class="hidden temple-panel rounded-2xl p-4 sm:p-5 border-2 border-amber-500/60">
+                    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-amber-500/25">
+                        <div>
+                            <h2 class="font-cinzel font-bold text-amber-300 text-base flex items-center gap-2">
+                                <span>🌐</span> ÁGORA ONLINE (MULTIJUGADOR)
+                            </h2>
+                            <p class="text-xs text-stone-400">Duelo directo entre dispositivos con código de sala</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-900 border border-stone-700">
+                            <span id="p2p-led" class="w-2.5 h-2.5 rounded-full bg-stone-500"></span>
+                            <span id="p2p-status-text" class="text-[11px] font-semibold text-stone-300">Sin conexión</span>
+                        </div>
+                    </div>
+
+                    <!-- Pestañas Crear / Unirse -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Crear Batalla (Atenas) -->
+                        <div class="bg-[#0E1117] border border-amber-500/35 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                            <div>
+                                <span class="text-[10px] font-cinzel uppercase tracking-wider text-amber-400 font-bold">Anfitrión • Atenas (Blancas)</span>
+                                <h3 class="font-cinzel font-bold text-sm text-stone-100 mt-0.5">Crear Batalla</h3>
+                                <p class="text-[11px] text-stone-400 mt-1">Genera un código para invitar a tu oponente.</p>
+                            </div>
+
+                            <div id="host-code-area" class="hidden space-y-2 pt-1">
+                                <div class="bg-stone-900 border border-amber-500/50 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                                    <span class="text-[11px] text-stone-400">Sala:</span>
+                                    <span id="room-code-text" class="font-mono font-bold text-amber-300 text-sm tracking-wider select-all">---</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button id="btnCopyCode" class="btn-classic py-1.5 px-2 rounded-lg text-[11px] font-semibold">
+                                        📋 Código
+                                    </button>
+                                    <button id="btnCopyInvite" class="btn-classic py-1.5 px-2 rounded-lg text-[11px] font-semibold">
+                                        🔗 Invitación
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button id="btnCreateRoom" class="btn-gold w-full py-2 px-3 rounded-lg text-xs">
+                                Crear Batalla
+                            </button>
+                        </div>
+
+                        <!-- Unirse a Batalla (Esparta) -->
+                        <div class="bg-[#0E1117] border border-red-500/35 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                            <div>
+                                <span class="text-[10px] font-cinzel uppercase tracking-wider text-red-400 font-bold">Invitado • Esparta (Negras)</span>
+                                <h3 class="font-cinzel font-bold text-sm text-stone-100 mt-0.5">Unirse con Código</h3>
+                                <p class="text-[11px] text-stone-400 mt-1">Ingresa el código recibido de Atenas.</p>
+                            </div>
+
+                            <input id="join-code-input" type="text" placeholder="EJ. ATENAS-4921" maxlength="20"
+                                class="w-full bg-stone-900 border border-stone-700 focus:border-red-400 rounded-lg px-2.5 py-2 text-xs font-mono uppercase text-amber-100 placeholder-stone-600 focus:outline-none">
+
+                            <button id="btnJoinRoom" class="btn-sparta w-full py-2 px-3 rounded-lg text-xs">
+                                Unirse a la Batalla
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mensaje de feedback P2P -->
+                    <div id="p2p-feedback" class="hidden mt-3 px-3 py-2 rounded-lg text-xs font-medium bg-amber-950/60 border border-amber-500/40 text-amber-200"></div>
+
+                    <!-- Respaldo Híbrido Manual (En caso de bloqueo estricto de WebRTC por firewall/sandbox) -->
+                    <details class="mt-3 pt-2.5 border-t border-stone-800 text-xs">
+                        <summary class="cursor-pointer text-stone-400 hover:text-amber-300 font-medium select-none">
+                            ¿Tu red o firewall bloquea la conexión directa? Usar Mensajero de Jugadas
+                        </summary>
+                        <div class="mt-2.5 p-3 rounded-xl bg-[#0B0D12] border border-stone-800 space-y-2.5">
+                            <p class="text-[11px] text-stone-400">
+                                Si están en una red con puertos bloqueados, pueden enviarse el código cifrado de la última jugada por WhatsApp o chat:
+                            </p>
+                            <div class="flex gap-2">
+                                <input id="manual-last-move-code" type="text" readonly placeholder="Aquí aparecerá tu jugada..."
+                                    class="flex-1 bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-amber-300">
+                                <button id="btnCopyManualMove" class="btn-classic px-3 py-1.5 rounded-lg text-[11px] font-semibold">
+                                    Copiar
+                                </button>
+                            </div>
+                            <div class="flex gap-2">
+                                <input id="manual-incoming-code" type="text" placeholder="Pega aquí la jugada del rival..."
+                                    class="flex-1 bg-stone-900 border border-stone-700 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-stone-200">
+                                <button id="btnApplyManualMove" class="btn-gold px-3 py-1.5 rounded-lg text-[11px]">
+                                    Aplicar
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+                </section>
+
+                <!-- PANEL CRÓNICA DE LA UNIDAD SELECCIONADA -->
+                <section class="temple-panel rounded-2xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-[11px] font-cinzel uppercase tracking-widest text-amber-400 font-bold">
+                            📜 Crónica de la Unidad
+                        </span>
+                        <span id="lore-faction-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-200 font-medium">
+                            Polis de Atenas
+                        </span>
+                    </div>
+
+                    <div class="flex items-start gap-3.5">
+                        <div id="lore-icon-box" class="w-16 h-16 rounded-xl bg-gradient-to-br from-[#232936] to-[#131720] border border-amber-500/40 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
+                            <!-- SVG dinámico de la pieza seleccionada -->
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 id="lore-title" class="font-cinzel font-bold text-base sm:text-lg text-amber-100 leading-tight">
+                                Sócrates (El Rey)
+                            </h3>
+                            <p id="lore-subtitle" class="text-xs text-amber-400/90 font-medium mt-0.5">
+                                Sabio del Ágora • Pieza Vital
+                            </p>
+                            <p id="lore-desc" class="font-lora text-xs sm:text-sm text-stone-300 mt-2 leading-relaxed">
+                                El filósofo más célebre de Atenas. Aunque avanza un paso a la vez, su captura significa la caída de la democracia y el fin de la partida.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PANEL PERGAMINO DE MOVIMIENTOS -->
+                <section class="temple-panel rounded-2xl p-4 sm:p-5 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-stone-800">
+                        <h3 class="font-cinzel font-bold text-sm text-amber-200 flex items-center gap-2">
+                            <span>🏛️</span> ANALES DE LA BATALLA
+                        </h3>
+                        <span id="move-counter" class="text-xs text-stone-400 font-mono">Turno 1</span>
+                    </div>
+
+                    <div id="move-history-list" class="h-44 sm:h-52 overflow-y-auto space-y-1 pr-1 text-xs font-mono">
+                        <div class="text-stone-500 italic font-lora text-center py-8">
+                            Los heraldos aguardan el primer movimiento...
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Friso Inferior -->
+    <footer class="mt-6">
+        <div class="greek-meander-bar"></div>
+        <div class="bg-[#0D1017] py-3 px-4 text-center text-xs text-stone-400 font-lora">
+            Agón Helénico • Edición Museística Atenas & Esparta • Haz clic en cualquier unidad para consultar su historia
+        </div>
+    </footer>
+
+    <!-- MODAL DE PROMOCIÓN DE PEÓN -->
+    <div id="promo-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="temple-panel border-2 border-amber-400 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+            <span class="text-xs font-cinzel uppercase tracking-widest text-amber-400">Gloria en el Campo de Batalla</span>
+            <h2 class="font-cinzel text-xl font-extrabold text-amber-100 mt-1">ASCENSO HEROICO</h2>
+            <p class="font-lora text-sm text-stone-300 mt-1 mb-5">
+                Tu unidad ha cruzado todo el territorio enemigo. Elige su nuevo rango:
+            </p>
+            <div id="promo-options" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE FIN DE PARTIDA -->
+    <div id="gameover-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+        <div class="temple-panel border-2 border-amber-400 rounded-2xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div id="gameover-emblem" class="w-16 h-16 mx-auto rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-3xl mb-3">
+                🏆
+            </div>
+            <h2 id="gameover-title" class="font-cinzel text-xl sm:text-2xl font-black text-amber-300 tracking-wide">
+                ¡VICTORIA DE ATENAS!
+            </h2>
+            <p id="gameover-reason" class="font-lora text-sm text-stone-200 mt-2 mb-6 leading-relaxed">
+                La sabiduría ha prevalecido sobre la fuerza bruta.
+            </p>
+            <button id="btnModalReset" class="btn-gold w-full py-3 px-5 rounded-xl font-cinzel text-sm tracking-wider">
+                Forjar Nueva Batalla
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. BIBLIOTECA DE PIEZAS ILUSTRADAS EN SVG DE ALTO CONTRASTE
+           Atenas (Blancas): Mármol Pario (#FAF6EE), Oro Imperial (#D4AF37), Azul Egeo (#1E3A5F)
+           Esparta (Negras): Bronce Oscuro (#3A2618 / #1C1917), Carmesí Lacónico (#B91C1C), Oro Viejo (#E5B94C)
+        ========================================================================= */
+        function getPieceSVG(color, type) {
+            const isW = color === 'w';
+            // Paleta de alto contraste
+            const bodyFill = isW ? 'url(#marbleGrad)' : 'url(#bronzeGrad)';
+            const strokeCol = isW ? '#1E2430' : '#F3D06B';
+            const accentFill = isW ? '#D4AF37' : '#DC2626';
+            const detailCol = isW ? '#1D4ED8' : '#FBBF24';
+
+            const defs = `
+                <defs>
+                    <linearGradient id="marbleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#FFFFFF"/>
+                        <stop offset="55%" stop-color="#F2E8D5"/>
+                        <stop offset="100%" stop-color="#D6C5A7"/>
+                    </linearGradient>
+                    <linearGradient id="bronzeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#4A3525"/>
+                        <stop offset="50%" stop-color="#261B14"/>
+                        <stop offset="100%" stop-color="#120D0A"/>
+                    </linearGradient>
+                </defs>
+            `;
+
+            const shapes = {
+                // PEÓN: Estudiante de la Academia (Atenas) vs Hoplita con Escudo Lambda (Esparta)
+                p: isW ? `
+                    <!-- Pedestal -->
+                    <path d="M26 84h48l-4-8H30l-4 8z" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Túnica de Estudiante -->
+                    <path d="M33 76c2-18 6-28 17-28s15 10 17 28H33z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Pergamino en mano -->
+                    <rect x="54" y="54" width="12" height="6" rx="2" transform="rotate(-18 54 54)" fill="#FDE68A" stroke="${strokeCol}" stroke-width="2"/>
+                    <!-- Cabeza y Cinta -->
+                    <circle cx="50" cy="34" r="11" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M39 31c6-3 16-3 22 0" stroke="${detailCol}" stroke-width="3" fill="none"/>
+                ` : `
+                    <!-- Pedestal -->
+                    <path d="M26 84h48l-4-8H30l-4 8z" fill="#92400E" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Lanza Dory -->
+                    <line x1="72" y1="14" x2="72" y2="82" stroke="#FDE68A" stroke-width="3.5" stroke-linecap="round"/>
+                    <polygon points="72,8 68,18 76,18" fill="#F3D06B"/>
+                    <!-- Escudo Redondo Aspis con Lambda -->
+                    <circle cx="46" cy="56" r="19" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <circle cx="46" cy="56" r="14" fill="none" stroke="${accentFill}" stroke-width="2"/>
+                    <path d="M40 63l6-14 6 14" fill="none" stroke="#F3D06B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Casco Corintio -->
+                    <path d="M37 35c0-9 18-9 18 0v6H37v-6z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <path d="M42 25c3-4 7-4 10 0" stroke="${accentFill}" stroke-width="4" stroke-linecap="round"/>
+                `,
+
+                // TORRE: Columna del Partenón (Atenas) vs Torre de Asedio Espartana (Esparta)
+                r: isW ? `
+                    <rect x="22" y="80" width="56" height="8" rx="2" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <rect x="27" y="72" width="46" height="8" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Fuste acanalado Dórico -->
+                    <path d="M32 72l3-42h30l3 42H32z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <line x1="42" y1="32" x2="40" y2="70" stroke="${strokeCol}" stroke-width="2" opacity="0.45"/>
+                    <line x1="50" y1="32" x2="50" y2="70" stroke="${strokeCol}" stroke-width="2" opacity="0.45"/>
+                    <line x1="58" y1="32" x2="60" y2="70" stroke="${strokeCol}" stroke-width="2" opacity="0.45"/>
+                    <!-- Capitel y Frontón -->
+                    <rect x="26" y="23" width="48" height="7" rx="1" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <polygon points="22,23 50,11 78,23" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                ` : `
+                    <rect x="22" y="80" width="56" height="8" rx="2" fill="#78350F" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Cuerpo de Torre Blindada -->
+                    <path d="M29 80l4-48h34l4 48H29z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Refuerzos de bronce y escudos -->
+                    <line x1="31" y1="56" x2="69" y2="56" stroke="${accentFill}" stroke-width="4"/>
+                    <circle cx="50" cy="44" r="7" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2"/>
+                    <!-- Almenas -->
+                    <path d="M26 32V20h10v6h9v-6h10v6h9v-6h10v12H26z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                `,
+
+                // CABALLO: Pegaso Alado (Atenas) vs Caballería Tesalia (Esparta)
+                n: isW ? `
+                    <rect x="24" y="80" width="52" height="8" rx="2" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Perfil de Corcel -->
+                    <path d="M32 80c0-18 5-28 11-35l-8-14 14-12 16 6 8 15-10 8c3 10 3 20 1 32H32z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Ala de Pegaso -->
+                    <path d="M36 62c-14-6-18-20-10-30 6 8 12 12 19 14" fill="#FEF3C7" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <circle cx="56" cy="27" r="2.5" fill="${strokeCol}"/>
+                ` : `
+                    <rect x="24" y="80" width="52" height="8" rx="2" fill="#78350F" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Corcel de Guerra con Testera -->
+                    <path d="M31 80c1-19 6-30 12-37l-7-14 15-11 16 7 7 16-11 7c4 10 3 20 1 32H31z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Cresta Carmesí de Guerra -->
+                    <path d="M36 29c-6-8-4-17 4-20 3 6 4 11 4 16" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2"/>
+                    <circle cx="57" cy="27" r="2.5" fill="#F3D06B"/>
+                `,
+
+                // ALFIL: Filósofo Platón / Aristóteles (Atenas) vs Oráculo de Delfos (Esparta)
+                b: isW ? `
+                    <rect x="24" y="80" width="52" height="8" rx="2" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Túnica Sacerdotal/Filosófica -->
+                    <path d="M30 80c2-24 8-38 20-38s18 14 20 38H30z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M40 44l10 24 10-24" fill="none" stroke="${detailCol}" stroke-width="2.5"/>
+                    <!-- Mitra/Corona de Sabio y Rostro -->
+                    <circle cx="50" cy="29" r="11" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M42 18l8-7 8 7" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2.5"/>
+                ` : `
+                    <rect x="24" y="80" width="52" height="8" rx="2" fill="#78350F" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Manto del Oráculo -->
+                    <path d="M30 80c3-25 8-39 20-39s17 14 20 39H30z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Báculo y Llama de Delfos -->
+                    <path d="M50 11c5 6 5 12 0 16-5-4-5-10 0-16z" fill="${accentFill}" stroke="#F3D06B" stroke-width="1.5"/>
+                    <circle cx="50" cy="32" r="10" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <path d="M43 55h14M50 48v14" stroke="#F3D06B" stroke-width="2.5"/>
+                `,
+
+                // DAMA: Diosa Atenea (Atenas) vs Ares / Comandante Supremo (Esparta)
+                q: isW ? `
+                    <rect x="22" y="81" width="56" height="8" rx="2" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Peplo y Égida de Atenea -->
+                    <path d="M28 81l6-44h32l6 44H28z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <polygon points="36,42 50,56 64,42" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2"/>
+                    <!-- Yelmo Ático con Penacho -->
+                    <circle cx="50" cy="27" r="10" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M38 19c4-10 20-10 24 0" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <circle cx="50" cy="10" r="3" fill="${detailCol}"/>
+                ` : `
+                    <rect x="22" y="81" width="56" height="8" rx="2" fill="#78350F" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Coraza de Ares -->
+                    <path d="M28 81l6-44h32l6 44H28z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M35 45l15 14 15-14" fill="none" stroke="${accentFill}" stroke-width="3.5"/>
+                    <!-- Corona de Puntas y Cresta -->
+                    <polygon points="35,32 39,16 45,25 50,12 55,25 61,16 65,32" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2.5" stroke-linejoin="round"/>
+                `,
+
+                // REY: Sócrates / Pericles (Atenas) vs Rey Leónidas (Esparta)
+                k: isW ? `
+                    <rect x="20" y="81" width="60" height="8" rx="2" fill="${accentFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <!-- Toga Senatorial de Pericles/Sócrates -->
+                    <path d="M27 81l5-44h36l5 44H27z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M33 42c12 10 22 18 34 36" fill="none" stroke="${accentFill}" stroke-width="3.5"/>
+                    <!-- Cabeza con Corona de Laurel y Símbolo -->
+                    <circle cx="50" cy="27" r="11" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M37 25c-2-6 3-11 9-11M63 25c2-6-3-11-9-11" fill="none" stroke="${accentFill}" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M50 7v9M46 11h8" stroke="${accentFill}" stroke-width="3" stroke-linecap="round"/>
+                ` : `
+                    <rect x="20" y="81" width="60" height="8" rx="2" fill="#78350F" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <!-- Capa Real Carmesí y Coraza -->
+                    <path d="M24 81l7-44h38l7 44H24z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="3"/>
+                    <path d="M31 38l19 22 19-22" fill="${accentFill}" stroke="${strokeCol}" stroke-width="2"/>
+                    <!-- Casco Espartano Real con Gran Cresta Transversal -->
+                    <path d="M38 33v-8c0-7 24-7 24 0v8H38z" fill="${bodyFill}" stroke="${strokeCol}" stroke-width="2.5"/>
+                    <path d="M32 18c6-9 30-9 36 0" fill="none" stroke="${accentFill}" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M50 6v8M46 10h8" stroke="#F3D06B" stroke-width="3" stroke-linecap="round"/>
+                `
+            };
+
+            return `<svg class="piece-svg" viewBox="0 0 100 96" xmlns="http://www.w3.org/2000/svg">${defs}${shapes[type]}</svg>`;
+        }
+
+        /* =========================================================================
+           2. CRÓNICA HISTÓRICA DE CADA UNIDAD
+        ========================================================================= */
+        const PIECE_LORE = {
+            w: {
+                k: { name: 'Sócrates • Rey de Atenas', sub: 'Filósofo del Ágora • Pieza Vital', desc: 'Maestro de la dialéctica y símbolo del pensamiento libre. Si es acorralado sin escape, la polis cae en jaque mate.' },
+                q: { name: 'Atenea • Diosa de la Sabiduría', sub: 'Estratega Invicta • Pieza Suprema', desc: 'Patrona de la ciudad con égida y lanza. Domina todas las direcciones del tablero con precisión implacable.' },
+                b: { name: 'Filósofos de la Academia', sub: 'Platón y Aristóteles • Alfiles', desc: 'Pensadores que trazan líneas diagonales de sabiduría a través del campo de batalla.' },
+                n: { name: 'Pegaso • Corcel Alado', sub: 'Caballería Mítica • Caballos', desc: 'Sobrevolando las líneas enemigas en salto en L, sorprende a las falanges más cerradas.' },
+                r: { name: 'Columnas del Partenón', sub: 'Bastión de la Acrópolis • Torres', desc: 'Pilares inamovibles de mármol pentélico que barren filas y columnas enteras.' },
+                p: { name: 'Estudiantes del Liceo', sub: 'Discípulos de Atenas • Peones', desc: 'Jóvenes eruditos que avanzan paso a paso; si alcanzan la última fila, ascienden a héroes.' }
+            },
+            b: {
+                k: { name: 'Rey Leónidas • Soberano de Esparta', sub: 'Héroe de las Termópilas • Pieza Vital', desc: 'Comandante supremo de los trescientos. Su caída marca la derrota definitiva de Lacedemonia.' },
+                q: { name: 'Ares • Dios de la Guerra', sub: 'Furia Olímpica • Pieza Suprema', desc: 'Encarnación del combate total. Arrasa columnas, filas y diagonales sin piedad.' },
+                b: { name: 'Oráculos de Delfos', sub: 'Videntes Sagrados • Alfiles', desc: 'Intérpretes de los designios de Apolo que atacan en diagonal desde las sombras.' },
+                n: { name: 'Caballería Tesalia', sub: 'Jinetes de Élite • Caballos', desc: 'Los mejores jinetes de Grecia, capaces de flanquear cualquier muralla de escudos.' },
+                r: { name: 'Torres de Asedio Espartanas', sub: 'Maquinaria de Guerra • Torres', desc: 'Fortalezas móviles blindadas en bronce que aplastan líneas rectas.' },
+                p: { name: 'Hoplitas Lacedemonios', sub: 'Muralla de Escudos • Peones', desc: 'Soldados entrenados desde la infancia en la Agogé. Avanzan en formación cerrada con escudo aspis.' }
+            }
+        };
+
+        /* =========================================================================
+           3. MOTOR DE SONIDO ACÚSTICO (Tone.js)
+        ========================================================================= */
+        let soundEnabled = true;
+        let synth = null;
+
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.14, sustain: 0.04, release: 0.2 }
+                    }).toDestination();
+                    synth.volume.value = -8;
+                }
+                const now = Tone.now();
+                if (type === 'move') synth.triggerAttackRelease('D4', '16n', now);
+                else if (type === 'capture') {
+                    synth.triggerAttackRelease('A3', '16n', now);
+                    synth.triggerAttackRelease('E3', '16n', now + 0.05);
+                } else if (type === 'check') {
+                    synth.triggerAttackRelease('F#5', '16n', now);
+                    synth.triggerAttackRelease('C6', '8n', now + 0.08);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(['D4', 'F#4', 'A4', 'D5'], '4n', now);
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================================
+           4. MOTOR COMPLETO DE AJEDREZ (REGLAS OFICIALES + IA MINIMAX)
+        ========================================================================= */
+        let board = [];
+        let turn = 'w';
+        let selectedSquare = null;
+        let validMoves = [];
+        let moveHistory = [];
+        let stateStack = [];
+        let lastMove = null;
+        let gameOver = false;
+        let castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+        let enPassantTarget = null;
+        let capturedPieces = { w: [], b: [] };
+        let aiThinking = false;
+        let boardFlipped = false;
+
+        // Estado P2P Online
+        let peer = null;
+        let conn = null;
+        let myOnlineColor = null;
+        let isOnlineConnected = false;
+        let peerRetryCount = 0;
+
+        const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+        function initBoard(fromRemote = false) {
+            const setup = [
+                ['br', 'bn', 'bb', 'bq', 'bk', 'bb', 'bn', 'br'],
+                ['bp', 'bp', 'bp', 'bp', 'bp', 'bp', 'bp', 'bp'],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                ['wp', 'wp', 'wp', 'wp', 'wp', 'wp', 'wp', 'wp'],
+                ['wr', 'wn', 'wb', 'wq', 'wk', 'wb', 'wn', 'wr']
+            ];
+
+            board = setup.map(r => r.map(c => c ? { color: c[0], type: c[1] } : null));
+            turn = 'w';
+            selectedSquare = null;
+            validMoves = [];
+            moveHistory = [];
+            stateStack = [];
+            lastMove = null;
+            gameOver = false;
+            castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+            enPassantTarget = null;
+            capturedPieces = { w: [], b: [] };
+            aiThinking = false;
+
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.remove('flex');
+            document.getElementById('manual-last-move-code').value = '';
+
+            const mode = document.getElementById('gameMode').value;
+            if (mode === 'online' && isOnlineConnected && conn && !fromRemote) {
+                try { conn.send({ type: 'reset' }); } catch (e) {}
+                showP2PFeedback('Has iniciado una nueva batalla sincronizada con tu rival.');
+            }
+
+            updateUI();
+        }
+
+        function cloneBoard(b) {
+            return b.map(r => r.map(c => c ? { ...c } : null));
+        }
+
+        function findKing(b, color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c]?.color === color && b[r][c]?.type === 'k') return [r, c];
+                }
+            }
+            return null;
+        }
+
+        function isSquareAttacked(b, targetR, targetC, attackerColor) {
+            const pawnDir = attackerColor === 'w' ? 1 : -1;
+            for (const dc of [-1, 1]) {
+                const pr = targetR + pawnDir, pc = targetC + dc;
+                if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8 && b[pr][pc]?.color === attackerColor && b[pr][pc]?.type === 'p') return true;
+            }
+
+            const knightOffsets = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+            for (const [dr, dc] of knightOffsets) {
+                const nr = targetR + dr, nc = targetC + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc]?.color === attackerColor && b[nr][nc]?.type === 'n') return true;
+            }
+
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const kr = targetR + dr, kc = targetC + dc;
+                    if (kr >= 0 && kr < 8 && kc >= 0 && kc < 8 && b[kr][kc]?.color === attackerColor && b[kr][kc]?.type === 'k') return true;
+                }
+            }
+
+            const straightDirs = [[-1,0],[1,0],[0,-1],[0,1]];
+            for (const [dr, dc] of straightDirs) {
+                let r = targetR + dr, c = targetC + dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                    if (b[r][c]) {
+                        if (b[r][c].color === attackerColor && (b[r][c].type === 'r' || b[r][c].type === 'q')) return true;
+                        break;
+                    }
+                    r += dr; c += dc;
+                }
+            }
+
+            const diagDirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+            for (const [dr, dc] of diagDirs) {
+                let r = targetR + dr, c = targetC + dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                    if (b[r][c]) {
+                        if (b[r][c].color === attackerColor && (b[r][c].type === 'b' || b[r][c].type === 'q')) return true;
+                        break;
+                    }
+                    r += dr; c += dc;
+                }
+            }
+            return false;
+        }
+
+        function isInCheck(b, color) {
+            const kingPos = findKing(b, color);
+            if (!kingPos) return false;
+            return isSquareAttacked(b, kingPos[0], kingPos[1], color === 'w' ? 'b' : 'w');
+        }
+
+        function getPseudoMoves(b, r, c, rights, epTarget) {
+            const piece = b[r][c];
+            if (!piece) return [];
+            const moves = [];
+            const color = piece.color;
+            const opp = color === 'w' ? 'b' : 'w';
+
+            const addMove = (toR, toC, extra = {}) => {
+                moves.push({ from: [r, c], to: [toR, toC], ...extra });
+            };
+
+            if (piece.type === 'p') {
+                const dir = color === 'w' ? -1 : 1;
+                const startRow = color === 'w' ? 6 : 1;
+                const promoRow = color === 'w' ? 0 : 7;
+
+                if (r + dir >= 0 && r + dir < 8 && !b[r + dir][c]) {
+                    addMove(r + dir, c, { isPromo: (r + dir) === promoRow });
+                    if (r === startRow && !b[r + dir * 2][c]) {
+                        addMove(r + dir * 2, c, { isDoublePawn: true });
+                    }
+                }
+                for (const dc of [-1, 1]) {
+                    const nc = c + dc;
+                    if (nc >= 0 && nc < 8 && r + dir >= 0 && r + dir < 8) {
+                        if (b[r + dir][nc]?.color === opp) {
+                            addMove(r + dir, nc, { isPromo: (r + dir) === promoRow });
+                        } else if (epTarget && epTarget[0] === r + dir && epTarget[1] === nc) {
+                            addMove(r + dir, nc, { isEnPassant: true });
+                        }
+                    }
+                }
+            } else if (piece.type === 'n') {
+                for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc]?.color !== color) addMove(nr, nc);
+                }
+            } else if (piece.type === 'k') {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const nr = r + dr, nc = c + dc;
+                        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && b[nr][nc]?.color !== color) addMove(nr, nc);
+                    }
+                }
+                const row = color === 'w' ? 7 : 0;
+                if (r === row && c === 4 && !isInCheck(b, color)) {
+                    if ((color === 'w' ? rights.wK : rights.bK) && !b[row][5] && !b[row][6] && b[row][7]?.type === 'r' && b[row][7]?.color === color) {
+                        if (!isSquareAttacked(b, row, 5, opp) && !isSquareAttacked(b, row, 6, opp)) {
+                            addMove(row, 6, { isCastle: 'K' });
+                        }
+                    }
+                    if ((color === 'w' ? rights.wQ : rights.bQ) && !b[row][3] && !b[row][2] && !b[row][1] && b[row][0]?.type === 'r' && b[row][0]?.color === color) {
+                        if (!isSquareAttacked(b, row, 3, opp) && !isSquareAttacked(b, row, 2, opp)) {
+                            addMove(row, 2, { isCastle: 'Q' });
+                        }
+                    }
+                }
+            } else {
+                const dirs = [];
+                if (piece.type === 'r' || piece.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+                if (piece.type === 'b' || piece.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+                for (const [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                        if (!b[nr][nc]) addMove(nr, nc);
+                        else {
+                            if (b[nr][nc].color !== color) addMove(nr, nc);
+                            break;
+                        }
+                        nr += dr; nc += dc;
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function simulateMove(b, move) {
+            const nb = cloneBoard(b);
+            const [fr, fc] = move.from;
+            const [tr, tc] = move.to;
+            const p = nb[fr][fc];
+            if (move.isEnPassant) nb[p.color === 'w' ? tr + 1 : tr - 1][tc] = null;
+            nb[tr][tc] = move.isPromo ? { color: p.color, type: 'q' } : p;
+            nb[fr][fc] = null;
+            if (move.isCastle) {
+                if (move.isCastle === 'K') { nb[fr][5] = nb[fr][7]; nb[fr][7] = null; }
+                else { nb[fr][3] = nb[fr][0]; nb[fr][0] = null; }
+            }
+            return nb;
+        }
+
+        function getLegalMoves(b, r, c, rights, epTarget) {
+            const piece = b[r][c];
+            if (!piece) return [];
+            return getPseudoMoves(b, r, c, rights, epTarget).filter(m => !isInCheck(simulateMove(b, m), piece.color));
+        }
+
+        function getAllLegalMovesForColor(b, color, rights, epTarget) {
+            let all = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c]?.color === color) {
+                        all = all.concat(getLegalMoves(b, r, c, rights, epTarget));
+                    }
+                }
+            }
+            return all;
+        }
+
+        function executeMove(move, chosenPromo = null, isRemote = false) {
+            stateStack.push({
+                board: cloneBoard(board),
+                turn,
+                castlingRights: { ...castlingRights },
+                enPassantTarget: enPassantTarget ? [...enPassantTarget] : null,
+                capturedPieces: { w: [...capturedPieces.w], b: [...capturedPieces.b] },
+                lastMove: lastMove ? { ...lastMove } : null,
+                moveHistory: [...moveHistory]
+            });
+
+            const [fr, fc] = move.from;
+            const [tr, tc] = move.to;
+            const movingPiece = board[fr][fc];
+            let captured = board[tr][tc];
+
+            if (move.isEnPassant) {
+                const capRow = movingPiece.color === 'w' ? tr + 1 : tr - 1;
+                captured = board[capRow][tc];
+                board[capRow][tc] = null;
+            }
+            if (captured) capturedPieces[movingPiece.color].push(captured);
+
+            board[tr][tc] = movingPiece;
+            board[fr][fc] = null;
+
+            if (move.isCastle) {
+                if (move.isCastle === 'K') { board[fr][5] = board[fr][7]; board[fr][7] = null; }
+                else { board[fr][3] = board[fr][0]; board[fr][0] = null; }
+            }
+            if (move.isPromo) {
+                board[tr][tc] = { color: movingPiece.color, type: chosenPromo || 'q' };
+            }
+
+            if (movingPiece.type === 'k') {
+                if (movingPiece.color === 'w') { castlingRights.wK = false; castlingRights.wQ = false; }
+                else { castlingRights.bK = false; castlingRights.bQ = false; }
+            }
+            if (movingPiece.type === 'r') {
+                if (fr === 7 && fc === 0) castlingRights.wQ = false;
+                if (fr === 7 && fc === 7) castlingRights.wK = false;
+                if (fr === 0 && fc === 0) castlingRights.bQ = false;
+                if (fr === 0 && fc === 7) castlingRights.bK = false;
+            }
+            if (captured?.type === 'r') {
+                if (tr === 7 && tc === 0) castlingRights.wQ = false;
+                if (tr === 7 && tc === 7) castlingRights.wK = false;
+                if (tr === 0 && tc === 0) castlingRights.bQ = false;
+                if (tr === 0 && tc === 7) castlingRights.bK = false;
+            }
+
+            enPassantTarget = move.isDoublePawn ? [(fr + tr) / 2, fc] : null;
+
+            const files = 'abcdefgh', ranks = '87654321';
+            const pSym = movingPiece.type === 'p' ? '' : movingPiece.type.toUpperCase();
+            let notation = move.isCastle ? (move.isCastle === 'K' ? 'O-O' : 'O-O-O') : `${pSym}${captured ? 'x' : ''}${files[tc]}${ranks[tr]}`;
+            if (move.isPromo) notation += `=${(chosenPromo || 'Q').toUpperCase()}`;
+
+            lastMove = { from: [fr, fc], to: [tr, tc] };
+            selectedSquare = null;
+            validMoves = [];
+
+            // Actualizar código manual de respaldo de jugada
+            const compactCode = `${files[fc]}${ranks[fr]}-${files[tc]}${ranks[tr]}${chosenPromo ? '-' + chosenPromo : ''}`.toUpperCase();
+            document.getElementById('manual-last-move-code').value = compactCode;
+
+            // Enviar por PeerJS si estamos en online y fue movimiento local
+            const mode = document.getElementById('gameMode').value;
+            if (mode === 'online' && isOnlineConnected && conn && !isRemote) {
+                try {
+                    conn.send({ type: 'move', from: [fr, fc], to: [tr, tc], promo: chosenPromo || null });
+                } catch (e) {
+                    showP2PFeedback('Error al enviar jugada por red. Usa el Mensajero de Jugadas de respaldo.', true);
+                }
+            }
+
+            turn = turn === 'w' ? 'b' : 'w';
+
+            const inCheck = isInCheck(board, turn);
+            const nextMoves = getAllLegalMovesForColor(board, turn, castlingRights, enPassantTarget);
+
+            if (nextMoves.length === 0) {
+                gameOver = true;
+                if (inCheck) {
+                    notation += '#';
+                    playSound('win');
+                    const winner = turn === 'w' ? 'ESPARTA' : 'ATENAS';
+                    const reason = turn === 'w'
+                        ? 'Leónidas ha acorralado a Sócrates. La falange conquista el Ágora.'
+                        : 'La sabiduría estratégica de Atenas ha doblegado a las huestes espartanas.';
+                    showGameOver(`¡JAQUE MATE! VICTORIA DE ${winner}`, reason, turn === 'b');
+                } else {
+                    playSound('move');
+                    showGameOver('¡EMPATE POR AHOGADO!', 'Ningún ejército puede avanzar. Se declara una tregua olímpica.', true);
+                }
+            } else if (inCheck) {
+                notation += '+';
+                playSound('check');
+            } else {
+                playSound(captured ? 'capture' : 'move');
+            }
+
+            moveHistory.push({ color: movingPiece.color, text: notation });
+            updateUI();
+
+            if (!gameOver && mode === 'ai' && turn === 'b') {
+                aiThinking = true;
+                updateUI();
+                setTimeout(makeAIMove, 360);
+            }
+        }
+
+        // IA Minimax con Poda Alfa-Beta
+        function evaluateBoard(b) {
+            let score = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = b[r][c];
+                    if (!p) continue;
+                    let val = PIECE_VALUES[p.type];
+                    // Bonificación por control del centro
+                    if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 22;
+                    score += p.color === 'b' ? val : -val;
+                }
+            }
+            return score;
+        }
+
+        function minimax(b, depth, alpha, beta, maximizing, rights, ep) {
+            if (depth === 0) return evaluateBoard(b);
+            const col = maximizing ? 'b' : 'w';
+            const moves = getAllLegalMovesForColor(b, col, rights, ep);
+            if (moves.length === 0) {
+                if (isInCheck(b, col)) return maximizing ? -99999 - depth : 99999 + depth;
+                return 0;
+            }
+            if (maximizing) {
+                let maxEval = -Infinity;
+                for (const m of moves) {
+                    const ev = minimax(simulateMove(b, m), depth - 1, alpha, beta, false, rights, null);
+                    maxEval = Math.max(maxEval, ev);
+                    alpha = Math.max(alpha, ev);
+                    if (beta <= alpha) break;
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (const m of moves) {
+                    const ev = minimax(simulateMove(b, m), depth - 1, alpha, beta, true, rights, null);
+                    minEval = Math.min(minEval, ev);
+                    beta = Math.min(beta, ev);
+                    if (beta <= alpha) break;
+                }
+                return minEval;
+            }
+        }
+
+        function makeAIMove() {
+            const depth = parseInt(document.getElementById('aiDifficulty').value, 10) || 2;
+            const moves = getAllLegalMovesForColor(board, 'b', castlingRights, enPassantTarget);
+            if (moves.length === 0) { aiThinking = false; return; }
+
+            let bestScore = -Infinity;
+            let bestMoves = [];
+            for (const m of moves) {
+                const sc = minimax(simulateMove(board, m), depth - 1, -Infinity, Infinity, false, castlingRights, null);
+                if (sc > bestScore) { bestScore = sc; bestMoves = [m]; }
+                else if (sc === bestScore) bestMoves.push(m);
+            }
+            const chosen = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+            aiThinking = false;
+            executeMove(chosen, chosen.isPromo ? 'q' : null);
+        }
+
+        /* =========================================================================
+           5. RENDERIZADO VISUAL Y CONTROL DE INTERFAZ
+        ========================================================================= */
+        function handleSquareClick(r, c) {
+            if (gameOver || aiThinking) return;
+            const mode = document.getElementById('gameMode').value;
+            if (mode === 'ai' && turn === 'b') return;
+
+            const clicked = board[r][c];
+            if (clicked) updateLorePanel(clicked.color, clicked.type);
+
+            if (mode === 'online') {
+                if (!isOnlineConnected || !myOnlineColor) {
+                    showP2PFeedback('Conéctate con tu rival usando "Crear Batalla" o "Unirse con Código" antes de mover.');
+                    return;
+                }
+                if (turn !== myOnlineColor) return;
+            }
+
+            if (selectedSquare) {
+                const chosen = validMoves.find(m => m.to[0] === r && m.to[1] === c);
+                if (chosen) {
+                    if (chosen.isPromo) openPromotionModal(chosen);
+                    else executeMove(chosen);
+                    return;
+                }
+            }
+
+            const allowedColor = mode === 'online' ? myOnlineColor : turn;
+            if (clicked && clicked.color === allowedColor && turn === allowedColor) {
+                selectedSquare = [r, c];
+                validMoves = getLegalMoves(board, r, c, castlingRights, enPassantTarget);
+            } else {
+                selectedSquare = null;
+                validMoves = [];
+            }
+            renderBoard();
+        }
+
+        function openPromotionModal(move) {
+            const modal = document.getElementById('promo-modal');
+            const box = document.getElementById('promo-options');
+            box.innerHTML = '';
+            const opts = [
+                { type: 'q', label: turn === 'w' ? 'Atenea' : 'Ares' },
+                { type: 'r', label: turn === 'w' ? 'Partenón' : 'Torre' },
+                { type: 'b', label: turn === 'w' ? 'Filósofo' : 'Oráculo' },
+                { type: 'n', label: turn === 'w' ? 'Pegaso' : 'Jinete' }
+            ];
+            opts.forEach(o => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-classic p-3 rounded-xl flex flex-col items-center gap-1.5';
+                btn.innerHTML = `<div class="w-12 h-12">${getPieceSVG(turn, o.type)}</div><span class="font-cinzel text-xs font-bold text-amber-200">${o.label}</span>`;
+                btn.onclick = () => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    executeMove(move, o.type);
+                };
+                box.appendChild(btn);
+            });
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showGameOver(title, reason, isAthenaWin) {
+            document.getElementById('gameover-title').textContent = title;
+            document.getElementById('gameover-reason').textContent = reason;
+            document.getElementById('gameover-emblem').textContent = isAthenaWin ? '🦉' : '🛡️';
+            const modal = document.getElementById('gameover-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function updateLorePanel(color, type) {
+            const info = PIECE_LORE[color][type];
+            document.getElementById('lore-title').textContent = info.name;
+            document.getElementById('lore-subtitle').textContent = info.sub;
+            document.getElementById('lore-desc').textContent = info.desc;
+            document.getElementById('lore-icon-box').innerHTML = getPieceSVG(color, type);
+
+            const badge = document.getElementById('lore-faction-badge');
+            if (color === 'w') {
+                badge.textContent = 'Polis de Atenas';
+                badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-200 font-medium';
+            } else {
+                badge.textContent = 'Reino de Esparta';
+                badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 font-medium';
+            }
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('chessboard');
+            boardEl.innerHTML = '';
+
+            const inCheck = isInCheck(board, turn);
+            const kingPos = inCheck ? findKing(board, turn) : null;
+            const files = 'abcdefgh', ranks = '87654321';
+
+            for (let vr = 0; vr < 8; vr++) {
+                for (let vc = 0; vc < 8; vc++) {
+                    const r = boardFlipped ? 7 - vr : vr;
+                    const c = boardFlipped ? 7 - vc : vc;
+
+                    const sq = document.createElement('div');
+                    const isLight = (r + c) % 2 === 0;
+                    sq.className = `square relative flex items-center justify-center cursor-pointer select-none ${isLight ? 'sq-light' : 'sq-dark'}`;
+
+                    if (lastMove && ((lastMove.from[0] === r && lastMove.from[1] === c) || (lastMove.to[0] === r && lastMove.to[1] === c))) {
+                        sq.classList.add('sq-last-move');
+                    }
+                    if (selectedSquare && selectedSquare[0] === r && selectedSquare[1] === c) {
+                        sq.classList.add('sq-selected');
+                    }
+                    if (kingPos && kingPos[0] === r && kingPos[1] === c) {
+                        sq.classList.add('sq-check');
+                    }
+
+                    if (vc === 0) {
+                        const rl = document.createElement('span');
+                        rl.className = `absolute top-0.5 left-1 text-[9px] font-cinzel font-bold ${isLight ? 'text-stone-700' : 'text-amber-200/75'}`;
+                        rl.textContent = ranks[r];
+                        sq.appendChild(rl);
+                    }
+                    if (vr === 7) {
+                        const fl = document.createElement('span');
+                        fl.className = `absolute bottom-0.5 right-1 text-[9px] font-cinzel font-bold ${isLight ? 'text-stone-700' : 'text-amber-200/75'}`;
+                        fl.textContent = files[c];
+                        sq.appendChild(fl);
+                    }
+
+                    const piece = board[r][c];
+                    if (piece) {
+                        const wrap = document.createElement('div');
+                        wrap.className = 'w-full h-full flex items-center justify-center z-10';
+                        wrap.innerHTML = getPieceSVG(piece.color, piece.type);
+                        sq.appendChild(wrap);
+                    }
+
+                    const targetMove = validMoves.find(m => m.to[0] === r && m.to[1] === c);
+                    if (targetMove) {
+                        if (piece || targetMove.isEnPassant) {
+                            const ring = document.createElement('div');
+                            ring.className = 'capture-ring z-20';
+                            sq.appendChild(ring);
+                        } else {
+                            const dot = document.createElement('div');
+                            dot.className = 'move-dot z-20';
+                            sq.appendChild(dot);
+                        }
+                    }
+
+                    sq.addEventListener('click', () => handleSquareClick(r, c));
+                    boardEl.appendChild(sq);
+                }
+            }
+        }
+
+        function updateUI() {
+            renderBoard();
+
+            const topColor = boardFlipped ? 'w' : 'b';
+            const bottomColor = boardFlipped ? 'b' : 'w';
+            const mode = document.getElementById('gameMode').value;
+
+            const configurePlayerBar = (prefix, color) => {
+                const isAthena = color === 'w';
+                const avatar = document.getElementById(`${prefix}-avatar`);
+                const name = document.getElementById(`${prefix}-name`);
+                const badge = document.getElementById(`${prefix}-turn-badge`);
+                const capBox = document.getElementById(`${prefix}-captured`);
+
+                avatar.textContent = isAthena ? '🦉' : '🛡️';
+                avatar.className = isAthena
+                    ? 'w-8 h-8 rounded-lg bg-amber-950 border border-amber-400/60 flex items-center justify-center text-base'
+                    : 'w-8 h-8 rounded-lg bg-red-950 border border-red-500/60 flex items-center justify-center text-base';
+
+                let label = isAthena ? 'ATENAS • SÓCRATES' : 'ESPARTA • LEÓNIDAS';
+                if (mode === 'online' && myOnlineColor === color) label += ' (TÚ)';
+                name.textContent = label;
+                name.className = `font-cinzel font-bold text-xs sm:text-sm ${isAthena ? 'text-amber-200' : 'text-red-300'}`;
+
+                if (turn === color) {
+                    badge.textContent = (color === 'b' && aiThinking) ? 'Oráculo pensando...' : 'En turno';
+                    badge.className = isAthena
+                        ? 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 font-semibold'
+                        : 'text-[11px] px-2.5 py-0.5 rounded-full bg-red-500/25 border border-red-400/50 text-red-200 font-semibold';
+                } else {
+                    badge.textContent = 'En espera';
+                    badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-stone-800 text-stone-400';
+                }
+
+                capBox.innerHTML = '';
+                capturedPieces[color].forEach(p => {
+                    const mini = document.createElement('div');
+                    mini.className = 'w-5 h-5';
+                    mini.innerHTML = getPieceSVG(p.color, p.type);
+                    capBox.appendChild(mini);
+                });
+            };
+
+            configurePlayerBar('top', topColor);
+            configurePlayerBar('bottom', bottomColor);
+
+            // Actualizar banner central
+            const statusText = document.getElementById('status-text');
+            if (isInCheck(board, turn)) {
+                statusText.textContent = turn === 'w'
+                    ? '⚠️ ¡JAQUE A SÓCRATES! Protege al líder de Atenas.'
+                    : '⚠️ ¡JAQUE A LEÓNIDAS! El rey espartano está bajo ataque.';
+            } else if (mode === 'online') {
+                if (!isOnlineConnected) {
+                    statusText.textContent = '🌐 Modo Online • Crea una batalla o únete con un código';
+                } else {
+                    statusText.textContent = turn === myOnlineColor
+                        ? `⚔️ ES TU TURNO (${myOnlineColor === 'w' ? 'Atenas' : 'Esparta'}) • Realiza tu movimiento`
+                        : `⏳ TURNO DEL RIVAL (${turn === 'w' ? 'Atenas' : 'Esparta'}) • Esperando jugada...`;
+                }
+            } else {
+                statusText.textContent = turn === 'w'
+                    ? '🦉 Turno de Atenas • Mueve tus eruditos'
+                    : (aiThinking ? '🔥 El Oráculo de Esparta calcula su ofensiva...' : '🛡️ Turno de Esparta • Avanza la falange');
+            }
+
+            // Actualizar historial
+            const histList = document.getElementById('move-history-list');
+            document.getElementById('move-counter').textContent = `Turno ${Math.floor(moveHistory.length / 2) + 1}`;
+            if (moveHistory.length === 0) {
+                histList.innerHTML = '<div class="text-stone-500 italic font-lora text-center py-8">Los heraldos aguardan el primer movimiento...</div>';
+            } else {
+                histList.innerHTML = '';
+                for (let i = 0; i < moveHistory.length; i += 2) {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between px-2.5 py-1 rounded bg-stone-900/70 border border-stone-800/80';
+                    const num = Math.floor(i / 2) + 1;
+                    const wMove = moveHistory[i]?.text || '';
+                    const bMove = moveHistory[i + 1]?.text || '';
+                    row.innerHTML = `
+                        <span class="text-stone-500 w-8">${num}.</span>
+                        <span class="text-amber-200 font-semibold flex-1">${wMove}</span>
+                        <span class="text-red-300 font-semibold flex-1 text-right">${bMove}</span>
+                    `;
+                    histList.appendChild(row);
+                }
+                histList.scrollTop = histList.scrollHeight;
+            }
+        }
+
+        /* =========================================================================
+           6. CONEXIÓN PEER-TO-PEER ULTRARROBUSTA (WebRTC + STUN MÚLTIPLES + RESPALDO)
+        ========================================================================= */
+        const PEER_CONFIG = {
+            debug: 0,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:global.stun.twilio.com:3478' }
+                ]
+            }
+        };
+
+        function setP2PStatus(text, state) {
+            const led = document.getElementById('p2p-led');
+            const label = document.getElementById('p2p-status-text');
+            label.textContent = text;
+            led.className = 'w-2.5 h-2.5 rounded-full ';
+            if (state === 'connected') led.className += 'bg-emerald-400 shadow-[0_0_8px_#34D399]';
+            else if (state === 'waiting') led.className += 'bg-amber-400 animate-ping';
+            else if (state === 'error') led.className += 'bg-red-500';
+            else led.className += 'bg-stone-500';
+        }
+
+        function showP2PFeedback(msg, isError = false) {
+            const el = document.getElementById('p2p-feedback');
+            el.textContent = msg;
+            el.classList.remove('hidden', 'bg-amber-950/60', 'border-amber-500/40', 'text-amber-200', 'bg-red-950/75', 'border-red-500/50', 'text-red-200');
+            if (isError) el.classList.add('bg-red-950/75', 'border-red-500/50', 'text-red-200');
+            else el.classList.add('bg-amber-950/60', 'border-amber-500/40', 'text-amber-200');
+        }
+
+        function cleanupPeer() {
+            if (conn) { try { conn.close(); } catch (e) {} conn = null; }
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+            isOnlineConnected = false;
+            myOnlineColor = null;
+        }
+
+        function bindConnectionEvents(connection) {
+            conn = connection;
+
+            conn.on('open', () => {
+                isOnlineConnected = true;
+                boardFlipped = (myOnlineColor === 'b');
+                setP2PStatus(myOnlineColor === 'w' ? '¡Conectado! (Atenas)' : '¡Conectado! (Esparta)', 'connected');
+                showP2PFeedback(myOnlineColor === 'w'
+                    ? '¡Un comandante espartano ha entrado al Ágora! Tú mueves primero con Atenas.'
+                    : '¡Conectado a la sala de Atenas! Tu tablero se orientó para comandar Esparta.');
+                playSound('win');
+                initBoard(true);
+            });
+
+            conn.on('data', (payload) => {
+                if (!payload || typeof payload !== 'object') return;
+                if (payload.type === 'move') {
+                    const [fr, fc] = payload.from;
+                    const [tr, tc] = payload.to;
+                    const legal = getLegalMoves(board, fr, fc, castlingRights, enPassantTarget);
+                    const found = legal.find(m => m.to[0] === tr && m.to[1] === tc);
+                    if (found) executeMove(found, payload.promo || null, true);
+                } else if (payload.type === 'reset') {
+                    showP2PFeedback('Tu oponente ha reiniciado el tablero para una nueva batalla.');
+                    playSound('move');
+                    initBoard(true);
+                }
+            });
+
+            conn.on('close', () => {
+                isOnlineConnected = false;
+                setP2PStatus('Rival desconectado', 'error');
+                showP2PFeedback('La conexión con tu rival se cerró. Pueden continuar usando el Mensajero de Jugadas manual si lo desean.', true);
+                updateUI();
+            });
+
+            conn.on('error', () => {
+                setP2PStatus('Error de enlace', 'error');
+                showP2PFeedback('Hubo un fallo en la conexión directa. Puedes usar el Mensajero de Jugadas abajo.', true);
+            });
+        }
+
+        function createBattleRoom() {
+            if (typeof Peer === 'undefined') {
+                showP2PFeedback('No se pudo cargar la librería de red. Usa el Mensajero de Jugadas manual.', true);
+                return;
+            }
+            cleanupPeer();
+            setP2PStatus('Conectando al Ágora...', 'waiting');
+            document.getElementById('btnCreateRoom').disabled = true;
+
+            const randomDigits = Math.floor(1000 + Math.random() * 9000);
+            const roomCode = `ATENAS-${randomDigits}`;
+
+            peer = new Peer(roomCode, PEER_CONFIG);
+
+            peer.on('open', (id) => {
+                peerRetryCount = 0;
+                myOnlineColor = 'w';
+                boardFlipped = false;
+                document.getElementById('room-code-text').textContent = id;
+                document.getElementById('host-code-area').classList.remove('hidden');
+                document.getElementById('btnCreateRoom').disabled = false;
+                document.getElementById('btnCreateRoom').textContent = 'Generar Nuevo Código';
+                setP2PStatus('Esperando rival...', 'waiting');
+                showP2PFeedback(`Sala ${id} lista. Comparte el código o enlace de invitación con tu amigo.`);
+                updateUI();
+            });
+
+            peer.on('connection', (incoming) => {
+                if (isOnlineConnected) { incoming.close(); return; }
+                bindConnectionEvents(incoming);
+            });
+
+            peer.on('disconnected', () => {
+                if (peer && !peer.destroyed) {
+                    setP2PStatus('Reconectando...', 'waiting');
+                    peer.reconnect();
+                }
+            });
+
+            peer.on('error', (err) => {
+                document.getElementById('btnCreateRoom').disabled = false;
+                if (err.type === 'unavailable-id' && peerRetryCount < 3) {
+                    peerRetryCount++;
+                    createBattleRoom();
+                    return;
+                }
+                setP2PStatus('Error de red', 'error');
+                showP2PFeedback(`No se pudo abrir la sala (${err.type}). Reintenta o usa el Mensajero de Jugadas manual.`, true);
+            });
+        }
+
+        function joinBattleRoom(rawCode) {
+            const cleanCode = (rawCode || '').trim().toUpperCase();
+            if (!cleanCode) {
+                showP2PFeedback('Escribe o pega el código de batalla que te compartió tu amigo.', true);
+                return;
+            }
+            if (typeof Peer === 'undefined') {
+                showP2PFeedback('No se pudo cargar PeerJS. Usa el Mensajero de Jugadas manual.', true);
+                return;
+            }
+
+            cleanupPeer();
+            setP2PStatus('Conectando al Ágora...', 'waiting');
+            showP2PFeedback(`Buscando sala "${cleanCode}"...`);
+
+            peer = new Peer(PEER_CONFIG);
+
+            const connectionTimeout = setTimeout(() => {
+                if (!isOnlineConnected) {
+                    setP2PStatus('Tiempo agotado', 'error');
+                    showP2PFeedback('No se recibió respuesta de la sala. Verifica el código o usa el Mensajero de Jugadas manual.', true);
+                }
+            }, 12000);
+
+            peer.on('open', () => {
+                myOnlineColor = 'b';
+                const outgoing = peer.connect(cleanCode, { reliable: true });
+                outgoing.on('open', () => clearTimeout(connectionTimeout));
+                bindConnectionEvents(outgoing);
+            });
+
+            peer.on('error', (err) => {
+                clearTimeout(connectionTimeout);
+                setP2PStatus('Error / Reintentar', 'error');
+                showP2PFeedback(`No se pudo conectar a "${cleanCode}" (${err.type}). Verifica el código e inténtalo de nuevo.`, true);
+            });
+        }
+
+        // Aplicar jugada manual de respaldo (Ej: E2-E4)
+        function applyManualMoveCode() {
+            const raw = document.getElementById('manual-incoming-code').value.trim().toUpperCase();
+            const match = raw.match(/^([A-H])([1-8])-([A-H])([1-8])(?:-([QRBN]))?$/);
+            if (!match) {
+                showP2PFeedback('Formato inválido. Debe ser como E2-E4 o E7-E8-Q.', true);
+                return;
+            }
+            const files = 'ABCDEFGH', ranks = '87654321';
+            const fc = files.indexOf(match[1]);
+            const fr = ranks.indexOf(match[2]);
+            const tc = files.indexOf(match[3]);
+            const tr = ranks.indexOf(match[4]);
+            const promo = match[5] ? match[5].toLowerCase() : null;
+
+            const legal = getLegalMoves(board, fr, fc, castlingRights, enPassantTarget);
+            const found = legal.find(m => m.to[0] === tr && m.to[1] === tc);
+            if (!found) {
+                showP2PFeedback('Esa jugada no es legal en la posición actual del tablero.', true);
+                return;
+            }
+            document.getElementById('manual-incoming-code').value = '';
+            executeMove(found, promo, true);
+            showP2PFeedback(`Jugada ${raw} aplicada correctamente.`);
+        }
+
+        function copyToClipboard(text, message) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showP2PFeedback(message);
+            } catch (e) {
+                showP2PFeedback('No se pudo copiar automáticamente. Selecciónalo manualmente.', true);
+            }
+            document.body.removeChild(ta);
+        }
+
+        /* =========================================================================
+           7. EVENTOS DE INTERFAZ E INICIALIZACIÓN
+        ========================================================================= */
+        document.getElementById('btnReset').addEventListener('click', () => initBoard(false));
+        document.getElementById('btnModalReset').addEventListener('click', () => initBoard(false));
+
+        document.getElementById('btnFlip').addEventListener('click', () => {
+            boardFlipped = !boardFlipped;
+            updateUI();
+        });
+
+        document.getElementById('btnSound').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        document.getElementById('btnUndo').addEventListener('click', () => {
+            const mode = document.getElementById('gameMode').value;
+            if (mode === 'online' && isOnlineConnected) {
+                showP2PFeedback('En duelos en vivo no se permite retroceder jugadas.', true);
+                return;
+            }
+            if (stateStack.length === 0 || aiThinking) return;
+            let steps = (mode === 'ai' && turn === 'w' && stateStack.length >= 2) ? 2 : 1;
+            let prev = null;
+            while (steps > 0 && stateStack.length > 0) {
+                prev = stateStack.pop();
+                steps--;
+            }
+            if (prev) {
+                board = prev.board;
+                turn = prev.turn;
+                castlingRights = prev.castlingRights;
+                enPassantTarget = prev.enPassantTarget;
+                capturedPieces = prev.capturedPieces;
+                lastMove = prev.lastMove;
+                moveHistory = prev.moveHistory;
+                gameOver = false;
+                selectedSquare = null;
+                validMoves = [];
+                updateUI();
+            }
+        });
+
+        document.getElementById('gameMode').addEventListener('change', (e) => {
+            const mode = e.target.value;
+            const onlinePanel = document.getElementById('online-panel');
+            const aiDiff = document.getElementById('aiDifficulty');
+            const btnUndo = document.getElementById('btnUndo');
+
+            aiDiff.style.display = mode === 'ai' ? 'inline-block' : 'none';
+            btnUndo.style.display = mode === 'online' ? 'none' : 'flex';
+
+            if (mode === 'online') {
+                onlinePanel.classList.remove('hidden');
+            } else {
+                onlinePanel.classList.add('hidden');
+                cleanupPeer();
+                boardFlipped = false;
+                setP2PStatus('Sin conexión', 'idle');
+            }
+            initBoard(true);
+        });
+
+        document.getElementById('btnCreateRoom').addEventListener('click', createBattleRoom);
+        document.getElementById('btnJoinRoom').addEventListener('click', () => {
+            joinBattleRoom(document.getElementById('join-code-input').value);
+        });
+        document.getElementById('join-code-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') joinBattleRoom(e.target.value);
+        });
+
+        document.getElementById('btnCopyCode').addEventListener('click', () => {
+            const code = document.getElementById('room-code-text').textContent;
+            copyToClipboard(code, `Código "${code}" copiado. Envíalo a tu rival.`);
+        });
+
+        document.getElementById('btnCopyInvite').addEventListener('click', () => {
+            const code = document.getElementById('room-code-text').textContent;
+            const baseUrl = window.location.href.split('#')[0].split('?')[0];
+            const inviteUrl = `${baseUrl}?sala=${code}#sala=${code}`;
+            copyToClipboard(inviteUrl, 'Enlace de invitación copiado. Tu amigo entrará directo a la sala.');
+        });
+
+        document.getElementById('btnCopyManualMove').addEventListener('click', () => {
+            const code = document.getElementById('manual-last-move-code').value;
+            if (!code) { showP2PFeedback('Aún no se ha realizado ninguna jugada.', true); return; }
+            copyToClipboard(code, `Jugada ${code} copiada para enviar a tu rival.`);
+        });
+
+        document.getElementById('btnApplyManualMove').addEventListener('click', applyManualMoveCode);
+
+        window.onload = () => {
+            updateLorePanel('w', 'k');
+            initBoard(true);
+
+            // Detectar parámetro ?sala=CODIGO o #sala=CODIGO al abrir invitación
+            const searchParams = new URLSearchParams(window.location.search);
+            const hashMatch = window.location.hash.match(/sala=([A-Za-z0-9-]+)/i);
+            const inviteCode = searchParams.get('sala') || (hashMatch ? hashMatch[1] : null);
+
+            if (inviteCode) {
+                const clean = inviteCode.trim().toUpperCase();
+                const modeSelect = document.getElementById('gameMode');
+                modeSelect.value = 'online';
+                modeSelect.dispatchEvent(new Event('change'));
+                document.getElementById('join-code-input').value = clean;
+                showP2PFeedback(`Invitación detectada para la sala "${clean}". Pulsa "Unirse a la Batalla" para conectar.`);
+            }
+        };
+    </script>
+</body>
+</html>
